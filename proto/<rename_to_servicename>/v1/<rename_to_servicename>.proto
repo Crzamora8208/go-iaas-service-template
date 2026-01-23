@@ -1,0 +1,5 @@
+syntax = "proto3";
+
+package <serviceName>.v1;
+
+option go_package = "github.com/<org>/<repo_name>/gen/<serviceName>/v1;<serviceName>v1";
