@@ -1,0 +1,52 @@
+name: Build Template Service
+
+on:
+  push:
+    branches:
+      - 'main'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      PRODUCT_NAME: "go-iaas-service-template"
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-depth: '0'
+          token: '${{ secrets.GH_PAT }}'
+
+      - name: Configure Git for private modules
+        run: git config --global url."https://${{ secrets.GH_PAT }}@github.com/".insteadOf "https://github.com/"
+
+      - name: Get next version
+        uses: reecetech/version-increment@2024.10.1
+        id: version
+        with:
+          scheme: semver
+          increment: patch
+
+      - name: Login to GAR
+        uses: docker/login-action@v3
+        with:
+          registry: southamerica-west1-docker.pkg.dev/do-host-chile/dynamicops
+          username: _json_key
+          password: ${{ secrets.GAR_JSON_KEY_CHILE }}
+
+      - name: Build and push Template Service gRPC
+        uses: docker/build-push-action@v6
+        with:
+          context: ./
+          file: ./Dockerfile
+          push: true
+          tags: southamerica-west1-docker.pkg.dev/do-host-chile/dynamicops/${{ env.PRODUCT_NAME }}:${{ steps.version.outputs.version }}
+          build-args: |
+            GITHUB_TOKEN=${{ secrets.GH_PAT }}
+
+      - name: Tag
+        run: |
+          git remote -v
+          git config --global user.email "info@dynamicops.cloud"
+          git config --global user.name "EVS Bot"
+          git tag -a ${{ steps.version.outputs.v-version }} -m "Tagging..."
+          git push origin --tags

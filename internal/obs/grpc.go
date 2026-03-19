@@ -13,10 +13,6 @@ import (
 // UnaryServerInterceptor logs incoming unary requests and their responses/durations.
 func UnaryServerInterceptor(base zerolog.Logger) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
-		if info.FullMethod == "/grpc.health.v1.Health/Check" {
-			return handler(ctx, req)
-		}
-
 		start := time.Now()
 		p, _ := peer.FromContext(ctx)
 		logger := base.With().

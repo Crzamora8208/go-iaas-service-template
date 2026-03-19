@@ -1,7 +1,0 @@
-.gitignore
-.github/
-.git/
-README.md
-Dockerfile
-*.log
-.env

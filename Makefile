@@ -1,25 +1,31 @@
-PROTO_DIR=proto
-GEN_DIR=gen
-DOCS_DIR=docs
+.PHONY: proto run docs tidy clean
 
-.PHONY: proto tidy run docs
+PROTO_DIR := proto
+GEN_DIR := gen
 
+# Build the protobuf definitions
 proto:
 	buf generate
-
-# Generate HTML documentation for protobuf APIs using protoc-gen-doc
-# Requires: protoc and protoc-gen-doc installed in PATH
-# Install plugin: go install github.com/pseudomuto/protoc-gen-doc/cmd/protoc-gen-doc@latest
-# Output: docs/index.html
-docs:
-	mkdir -p $(DOCS_DIR)
-	protoc -I $(PROTO_DIR) \
-		--doc_out=$(DOCS_DIR) \
-		--doc_opt=html,index.html \
-		$(PROTO_DIR)/messaging/v1/*.proto
-
-tidy:
 	go mod tidy
 
+# Run the service locally
 run:
-	GO111MODULE=on go run ./cmd/server
+	GO111MODULE=on go run cmd/template/main.go
+
+# Generate HTML documentation from the protobuf files
+docs:
+	mkdir -p docs
+	protoc -I $(PROTO_DIR) \
+		--doc_out=docs \
+		--doc_opt=html,index.html \
+		$(PROTO_DIR)/template/v1/*.proto
+
+# Tidy up the go modules
+tidy:
+	go mod tidy
+	go mod vendor
+
+# Clean up generated files
+clean:
+	rm -rf $(GEN_DIR)/*
+	rm -rf docs/*

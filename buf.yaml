@@ -1,6 +1,8 @@
 version: v1
-name: buf.build/dynamicops/go-iaas-messaging-service
+name: buf.build/dynamicops/go-iaas-service-template
 breaking:
-  use: [FILE]
+  use:
+    - FILE
 lint:
-  use: [DEFAULT]
+  use:
+    - DEFAULT

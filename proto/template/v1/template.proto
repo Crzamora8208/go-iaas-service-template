@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package template.v1;
+
+// -----------------------------------------------------------------------------
+// 🚨 ARCHITECTURE BLUEPRINT & RULES FOR AI AGENTS 🚨
+// -----------------------------------------------------------------------------
+// When migrating a new Buffalo App component into this gRPC architecture,
+// you MUST follow these specific typing constraints and structural rules exactly:
+//
+// 1. ALL "id" or entity primary keys (e.g., id, objective_id, user_id) MUST be "string" in Protobuf.
+//    (In the GORM Go model, these will map directly to uuid.UUID). Do NOT use int64 for random IDs.
+// 2. The ONLY EXCEPTION is "project_id". The "project_id" MUST always be "int64" in Protobuf
+//    and "int64" in the Go GORM model.
+// 3. ALL Date and Timestamp fields (e.g. created_at, deadline) MUST be "string" in Protobuf.
+//    The string will carry the RFC3339 format. In Go, parse these to *time.Time.
+// 4. ALL complex relationships (ManyToMany) should be handled using "repeated string" in Protobuf.
+//    There are NO JOIN QUERIES in this architecture. The frontend will request the relations
+//    by passing or expecting arrays of UUIDs. Example: `repeated string related_ids = 6;`
+//    In the backend Go Model, you must store this as a comma-separated string or Postgres array.
+// 5. Structure every service with basic Create, Get, List, Update, Delete methods.
+// -----------------------------------------------------------------------------
+
+option go_package = "github.com/dynamicops-ltd/go-iaas-service-template/gen/template/v1;templatev1";
+
+service TemplateService {
+  rpc CreateDummyEntity(CreateDummyEntityRequest) returns (CreateDummyEntityResponse);
+  rpc GetDummyEntity(GetDummyEntityRequest) returns (GetDummyEntityResponse);
+  rpc ListDummyEntities(ListDummyEntitiesRequest) returns (ListDummyEntitiesResponse);
+  rpc UpdateDummyEntity(UpdateDummyEntityRequest) returns (UpdateDummyEntityResponse);
+  rpc DeleteDummyEntity(DeleteDummyEntityRequest) returns (DeleteDummyEntityResponse);
+}
+
+// -----------------------------------------------------------------------------
+// Models
+// -----------------------------------------------------------------------------
+
+message DummyEntity {
+  // CRITICAL: Base IDs must ALWAYS be strings mapped to UUIDs in Go.
+  string id = 1;
+
+  // CRITICAL: project_id is the solitary exception. Always use int64.
+  int64 project_id = 2;
+
+  string title = 3;
+  string description = 4;
+
+  // CRITICAL: Dates must be strings natively holding RFC3339 formats.
+  string start_date = 5;
+
+  // CRITICAL: ManyToMany relations must be requested from the front as Protobuf Arrays context.
+  // There are NO DB joins. Just pass the raw UUIDs!
+  repeated string related_entity_ids = 6;
+
+  string created_at = 7; // RFC3339
+  string updated_at = 8; // RFC3339
+}
+
+// -----------------------------------------------------------------------------
+// RPC Messages
+// -----------------------------------------------------------------------------
+
+message CreateDummyEntityRequest { DummyEntity dummy_entity = 1; }
+message CreateDummyEntityResponse { DummyEntity dummy_entity = 1; }
+
+message GetDummyEntityRequest {
+  // Get endpoints only need the string ID.
+  string id = 1;
+}
+message GetDummyEntityResponse { DummyEntity dummy_entity = 1; }
+
+message ListDummyEntitiesRequest {
+  int32 limit = 1;
+  string page_token = 2;
+
+  // Usually, all requests are filtered by project_id automatically.
+  int64 project_id = 3;
+}
+message ListDummyEntitiesResponse {
+  repeated DummyEntity dummy_entities = 1;
+  string next_page_token = 2;
+}
+
+message UpdateDummyEntityRequest { DummyEntity dummy_entity = 1; }
+message UpdateDummyEntityResponse { DummyEntity dummy_entity = 1; }
+
+message DeleteDummyEntityRequest { string id = 1; }
+message DeleteDummyEntityResponse {}
