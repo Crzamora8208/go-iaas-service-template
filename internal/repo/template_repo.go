@@ -73,5 +73,12 @@ func (r *gormTemplateRepository) UpdateDummyEntity(ctx context.Context, o *model
 }
 
 func (r *gormTemplateRepository) DeleteDummyEntity(ctx context.Context, id uuid.UUID) error {
-	return r.db.WithContext(ctx).Delete(&models.DummyEntity{}, "id = ?", id).Error
+	tx := r.db.WithContext(ctx).Delete(&models.DummyEntity{}, "id = ?", id)
+	if tx.Error != nil {
+		return tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }

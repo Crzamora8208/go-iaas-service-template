@@ -40,3 +40,8 @@ func Init() {
 func Logger(service, component string) zerolog.Logger {
 	return log.Logger.With().Str("service", service).Str("component", component).Logger()
 }
+
+// IsDebugEnabled indicates whether debug logging mode is active.
+func IsDebugEnabled() bool {
+	return zerolog.GlobalLevel() == zerolog.DebugLevel || strings.EqualFold(strings.TrimSpace(os.Getenv("LOG_LEVEL")), "debug")
+}

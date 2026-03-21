@@ -189,3 +189,9 @@ If the result shows no red error text, **you have completed the Golden Standard*
 - Validate required env vars at startup instead of relying only on defaults.
 - Fail fast if critical settings like database or gRPC address are invalid.
 - Added a `Validate()` method on the config struct.
+
+### 2. Make error handling more consistent in gRPC handlers
+- Prefer returning structured gRPC status errors for all request validation failures.
+- Keep error messages consistent across create/get/update/delete methods.
+- Map “not found” cases to `codes.NotFound` instead of generic errors.
+- Add 
