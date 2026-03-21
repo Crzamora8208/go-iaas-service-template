@@ -208,3 +208,6 @@ If the result shows no red error text, **you have completed the Golden Standard*
 - Parse and validate the token carefully.
 - Returning metadata such as total count or next-page cursor.
 
+##  5. Make list filtering rules more explicit
+- Enforce tenant/project filtering consistently at the service boundary and repository boundary.
+- Rejecting requests that omit required project scope rather than silently broadening results.

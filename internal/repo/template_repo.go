@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"errors"
 
 	"github.com/dynamicops-ltd/go-grpc-template/internal/models"
 	"github.com/dynamicops-ltd/go-grpc-template/internal/obs"
@@ -32,6 +33,8 @@ type TemplateRepository interface {
 type gormTemplateRepository struct {
 	db *gorm.DB
 }
+
+var ErrProjectScopeRequired = errors.New("project scope is required")
 
 // NewTemplateRepository creates a new repository instance interacting directly with GORM.
 func NewTemplateRepository(db *gorm.DB) TemplateRepository {
@@ -67,10 +70,12 @@ func (r *gormTemplateRepository) GetDummyEntity(ctx context.Context, id uuid.UUI
 func (r *gormTemplateRepository) CountDummyEntities(ctx context.Context, pID int64) (int64, error) {
 	logger := obs.LoggerFromContext(ctx).With().Str("layer", "repository").Str("repo.method", "CountDummyEntities").Logger()
 	logger.Debug().Int64("project_id", pID).Msg("repository_count_dummy_entities_start")
-	q := r.db.WithContext(ctx).Model(&models.DummyEntity{})
-	if pID > 0 {
-		q = q.Where("project_id = ?", pID)
+	if pID <= 0 {
+		logger.Debug().Int64("project_id", pID).Msg("repository_count_dummy_entities_failed: missing project scope")
+		return 0, ErrProjectScopeRequired
 	}
+	q := r.db.WithContext(ctx).Model(&models.DummyEntity{})
+	q = q.Where("project_id = ?", pID)
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
 		logger.Debug().Err(err).Int64("project_id", pID).Msg("repository_count_dummy_entities_failed")
@@ -87,13 +92,12 @@ func (r *gormTemplateRepository) ListDummyEntities(ctx context.Context, limit, o
 		Int64("offset", offset).
 		Int64("project_id", pID).
 		Msg("repository_list_dummy_entities_start")
-	var list []models.DummyEntity
-	q := r.db.WithContext(ctx).Model(&models.DummyEntity{})
-
-	// CRITICAL: Always enforce project isolation where pID > 0
-	if pID > 0 {
-		q = q.Where("project_id = ?", pID)
+	if pID <= 0 {
+		logger.Debug().Int64("project_id", pID).Msg("repository_list_dummy_entities_failed: missing project scope")
+		return nil, ErrProjectScopeRequired
 	}
+	var list []models.DummyEntity
+	q := r.db.WithContext(ctx).Model(&models.DummyEntity{}).Where("project_id = ?", pID)
 
 	// Standard Pagination
 	if limit > 0 {

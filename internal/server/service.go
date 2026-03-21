@@ -202,6 +202,10 @@ func mapRepoError(ctx context.Context, err error, action string) error {
 		logger.Debug().Str("action", action).Msg("mapped_repo_error_not_found")
 		return status.Error(codes.NotFound, "dummy_entity not found")
 	}
+	if errors.Is(err, repo.ErrProjectScopeRequired) {
+		logger.Debug().Str("action", action).Msg("mapped_repo_error_invalid_scope")
+		return status.Error(codes.InvalidArgument, "project_id is required")
+	}
 	logger.Debug().Str("action", action).Msg("mapped_repo_error_internal")
 	return debugStatusError(codes.Internal, fmt.Sprintf("failed to %s dummy_entity", action), err)
 }
@@ -318,6 +322,10 @@ func (s *TemplateService) ListDummyEntities(ctx context.Context, req *pb.ListDum
 	if req == nil {
 		logger.Debug().Msg("list_dummy_entities_failed: request is nil")
 		return nil, status.Error(codes.InvalidArgument, "request is required")
+	}
+	if req.GetProjectId() <= 0 {
+		logger.Debug().Int64("project_id", req.GetProjectId()).Msg("list_dummy_entities_failed: missing project scope")
+		return nil, status.Error(codes.InvalidArgument, "project_id is required")
 	}
 	limit, err := validateListLimit(req.GetLimit())
 	if err != nil {
