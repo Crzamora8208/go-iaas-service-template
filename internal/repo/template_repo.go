@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/dynamicops-ltd/go-grpc-template/internal/models"
+	"github.com/dynamicops-ltd/go-grpc-template/internal/obs"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -38,16 +39,37 @@ func NewTemplateRepository(db *gorm.DB) TemplateRepository {
 
 // CreateDummyEntity inserts a new record. The UUID is generated automatically by the model's BeforeCreate hook.
 func (r *gormTemplateRepository) CreateDummyEntity(ctx context.Context, o *models.DummyEntity) error {
-	return r.db.WithContext(ctx).Create(o).Error
+	logger := obs.LoggerFromContext(ctx).With().Str("layer", "repository").Str("repo.method", "CreateDummyEntity").Logger()
+	logger.Debug().Interface("entity", o).Msg("repository_create_dummy_entity_start")
+	err := r.db.WithContext(ctx).Create(o).Error
+	if err != nil {
+		logger.Debug().Err(err).Msg("repository_create_dummy_entity_failed")
+		return err
+	}
+	logger.Debug().Str("id", o.ID.String()).Msg("repository_create_dummy_entity_success")
+	return nil
 }
 
 func (r *gormTemplateRepository) GetDummyEntity(ctx context.Context, id uuid.UUID) (*models.DummyEntity, error) {
+	logger := obs.LoggerFromContext(ctx).With().Str("layer", "repository").Str("repo.method", "GetDummyEntity").Logger()
+	logger.Debug().Str("id", id.String()).Msg("repository_get_dummy_entity_start")
 	var m models.DummyEntity
 	err := r.db.WithContext(ctx).First(&m, "id = ?", id).Error
+	if err != nil {
+		logger.Debug().Err(err).Str("id", id.String()).Msg("repository_get_dummy_entity_failed")
+		return &m, err
+	}
+	logger.Debug().Str("id", id.String()).Msg("repository_get_dummy_entity_success")
 	return &m, err
 }
 
 func (r *gormTemplateRepository) ListDummyEntities(ctx context.Context, limit, offset, pID int64) ([]models.DummyEntity, error) {
+	logger := obs.LoggerFromContext(ctx).With().Str("layer", "repository").Str("repo.method", "ListDummyEntities").Logger()
+	logger.Debug().
+		Int64("limit", limit).
+		Int64("offset", offset).
+		Int64("project_id", pID).
+		Msg("repository_list_dummy_entities_start")
 	var list []models.DummyEntity
 	q := r.db.WithContext(ctx).Model(&models.DummyEntity{})
 
@@ -65,20 +87,38 @@ func (r *gormTemplateRepository) ListDummyEntities(ctx context.Context, limit, o
 	}
 
 	err := q.Order("created_at DESC").Find(&list).Error
+	if err != nil {
+		logger.Debug().Err(err).Msg("repository_list_dummy_entities_failed")
+		return list, err
+	}
+	logger.Debug().Int("result_count", len(list)).Msg("repository_list_dummy_entities_success")
 	return list, err
 }
 
 func (r *gormTemplateRepository) UpdateDummyEntity(ctx context.Context, o *models.DummyEntity) error {
-	return r.db.WithContext(ctx).Save(o).Error
+	logger := obs.LoggerFromContext(ctx).With().Str("layer", "repository").Str("repo.method", "UpdateDummyEntity").Logger()
+	logger.Debug().Str("id", o.ID.String()).Interface("entity", o).Msg("repository_update_dummy_entity_start")
+	err := r.db.WithContext(ctx).Save(o).Error
+	if err != nil {
+		logger.Debug().Err(err).Str("id", o.ID.String()).Msg("repository_update_dummy_entity_failed")
+		return err
+	}
+	logger.Debug().Str("id", o.ID.String()).Msg("repository_update_dummy_entity_success")
+	return nil
 }
 
 func (r *gormTemplateRepository) DeleteDummyEntity(ctx context.Context, id uuid.UUID) error {
+	logger := obs.LoggerFromContext(ctx).With().Str("layer", "repository").Str("repo.method", "DeleteDummyEntity").Logger()
+	logger.Debug().Str("id", id.String()).Msg("repository_delete_dummy_entity_start")
 	tx := r.db.WithContext(ctx).Delete(&models.DummyEntity{}, "id = ?", id)
 	if tx.Error != nil {
+		logger.Debug().Err(tx.Error).Str("id", id.String()).Msg("repository_delete_dummy_entity_failed")
 		return tx.Error
 	}
 	if tx.RowsAffected == 0 {
+		logger.Debug().Str("id", id.String()).Msg("repository_delete_dummy_entity_not_found")
 		return gorm.ErrRecordNotFound
 	}
+	logger.Debug().Str("id", id.String()).Int64("rows_affected", tx.RowsAffected).Msg("repository_delete_dummy_entity_success")
 	return nil
 }

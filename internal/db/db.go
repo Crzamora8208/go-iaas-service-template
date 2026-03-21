@@ -1,10 +1,10 @@
 package db
 
 import (
-	"log"
 	"time"
 
 	"github.com/dynamicops-ltd/go-grpc-template/internal/models"
+	"github.com/dynamicops-ltd/go-grpc-template/internal/obs"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -21,17 +21,21 @@ import (
 
 // OpenAndMigrate connects to PostgreSQL and applies migrations.
 func OpenAndMigrate(dsn string) (*gorm.DB, error) {
+	logger := obs.Logger("template", "db")
+	logger.Debug().Msg("open_and_migrate_start")
 	gdb, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
 		NowFunc: func() time.Time { return time.Now().UTC() },
 	})
 	if err != nil {
+		logger.Debug().Err(err).Msg("open_and_migrate_failed: gorm open")
 		return nil, err
 	}
 
 	if err := gdb.AutoMigrate(&models.DummyEntity{}); err != nil {
+		logger.Debug().Err(err).Msg("open_and_migrate_failed: auto migrate")
 		return nil, err
 	}
 
-	log.Println("database connected and migrated")
+	logger.Info().Msg("database connected and migrated")
 	return gdb, nil
 }

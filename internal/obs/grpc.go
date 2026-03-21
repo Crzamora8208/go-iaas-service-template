@@ -20,15 +20,22 @@ func UnaryServerInterceptor(base zerolog.Logger) grpc.UnaryServerInterceptor {
 			Str("peer", peerAddr(p)).
 			Logger()
 
+		requestLogger := logger
+		ctx = WithLogger(ctx, requestLogger)
+
+		requestLogger.Debug().Interface("request", req).Msg("grpc_request_start")
+
 		resp, err := handler(ctx, req)
 		st := status.Convert(err)
 		dur := time.Since(start)
 
-		logger.Info().
+		requestLogger.Info().
 			Dur("duration", dur).
 			Int("grpc.code", int(st.Code())).
 			Str("grpc.code_text", st.Code().String()).
 			Msg("grpc_request")
+
+		requestLogger.Debug().Interface("response", resp).Err(err).Msg("grpc_request_end")
 		return resp, err
 	}
 }

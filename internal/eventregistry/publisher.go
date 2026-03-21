@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/dynamicops-ltd/go-grpc-template/internal/obs"
 	"github.com/nats-io/nats.go"
 )
+
+var eventLogger = obs.Logger("template", "eventregistry")
 
 // EventPublisher defines the interface for publishing events.
 type EventPublisher interface {
@@ -20,15 +23,26 @@ func NewPublisher(nc *nats.Conn) *Publisher { return &Publisher{nc: nc} }
 
 // Publish marshals payload and sends it to the given NATS subject.
 func (p *Publisher) Publish(subject string, payload interface{}) error {
+	eventLogger.Debug().Str("subject", subject).Bool("publisher_nil", p == nil).Msg("publish_start")
 	if p == nil || p.nc == nil {
+		eventLogger.Debug().Str("subject", subject).Msg("publish_skipped: nats unavailable")
 		return nil
 	}
 	if _, ok := knownSubjects[subject]; !ok {
-		return fmt.Errorf("eventregistry: unknown NATS subject %q", subject)
+		err := fmt.Errorf("eventregistry: unknown NATS subject %q", subject)
+		eventLogger.Debug().Err(err).Str("subject", subject).Msg("publish_failed: unknown subject")
+		return err
 	}
 	data, err := json.Marshal(payload)
 	if err != nil {
-		return fmt.Errorf("eventregistry: marshal error: %w", err)
+		wrapErr := fmt.Errorf("eventregistry: marshal error: %w", err)
+		eventLogger.Debug().Err(wrapErr).Str("subject", subject).Msg("publish_failed: marshal payload")
+		return wrapErr
 	}
-	return p.nc.Publish(subject, data)
+	if err := p.nc.Publish(subject, data); err != nil {
+		eventLogger.Debug().Err(err).Str("subject", subject).Msg("publish_failed: nats publish")
+		return err
+	}
+	eventLogger.Debug().Str("subject", subject).Int("payload_size", len(data)).Msg("publish_success")
+	return nil
 }
