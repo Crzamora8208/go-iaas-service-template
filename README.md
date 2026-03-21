@@ -1,218 +1,274 @@
-# 🏗️ Definitive Guide: How to Create a New Microservice ("Golden Standard")
+# go-grpc-template
 
-This repository (`go-grpc-template`) contains the strict and clean base architecture that all Eric platform microservices must follow.
+Template for building gRPC microservices with:
+- `protobuf` contracts
+- `gorm` + PostgreSQL persistence
+- structured logging via `obs`
+- optional async messaging via NATS
 
-Below, you will find the exact step-by-step process to **clone this repository and create a new functional microservice**, applying the infrastructure, database, and Protobuf rules.
+## What This Template Enforces
+- UUIDs are represented as `string` in protobuf and `uuid.UUID` in models.
+- `project_id` is the required tenant boundary for list operations.
+- Date/time fields are exchanged as RFC3339 strings and normalized to UTC.
+- Service layer handles validation and mapping.
+- Repository layer handles persistence and query scoping.
 
----
+## Prerequisites
+- Go `1.25+`
+- PostgreSQL running locally
+- `buf` (for protobuf generation)
+- `protoc` with doc plugin (optional, for `make docs`)
+- NATS server (optional for async flows)
 
-## 🚀 Step 1: Clone and Prepare the Repository
+## Setup
+1. Copy env template:
+```bash
+cp .env.example .env
+```
+2. Update `.env` values:
+```env
+GRPC_ADDR=0.0.0.0:50050
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=postgres
+DB_NAME=template_db
+DB_SSLMODE=disable
+NATS_URL=nats://localhost:4222
+NATS_QUEUE_GROUP=workers
+LOG_LEVEL=info
+```
+3. Ensure Postgres database exists and credentials are valid.
 
-1. **Copy the Template:**
-   Make a full local copy of this folder and rename it to your new service name (for example, `go-iaas-service-mydomain`).
-
-2. **Replace the Module Name:**
-   Open the `go.mod` file and change the first line:
-   ```go
-   module github.com/dynamicops-ltd/go-iaas-service-mydomain
-   ```
-   *Note: You must do a global Find/Replace across the whole project, changing `go-grpc-template` to `go-iaas-service-mydomain` (so imports do not break in the code).*
-
-3. **Rename core directories and files:**
-   - Rename the `proto/template` folder to `proto/mydomain`.
-   - Rename `cmd/template` to `cmd/mydomain`.
-
----
-
-## 📜 Step 2: Define the Contract (Protobuf)
-
-Design always starts with the `.proto` file. Go to the `proto/` directory (now `proto/mydomain/v1/mydomain.proto`) and define your messages following these **Unbreakable Golden Rules**:
-
-1. **System IDs:** Every primary key (`id`, `user_id`) must be **`string`** (under the hood they will be UUIDs).
-2. **Project Isolation (ProjectID):** This is the **ONLY** ID in the entire system that must be **`int64`**.
-3. **Dates:** Every `created_at`, `updated_at`, or business date must travel through gRPC as **`string`** (RFC3339 UTC format).
-4. **Relations (Golden Rule #4):** Relationship arrays (IDs from other entities) are **ALWAYS** defined as **`repeated string related_ids`**.
-   *   **⚠️ WARNING:** The client (Bruno/Frontend) **MUST** send a plain text list `["id-1", "id-2"]`. If it sends objects `[{"id": "id-1"}]`, the system will fail or store garbage (`[object Object]`).
-
-**Example of a Perfect Proto:**
-```protobuf
-syntax = "proto3";
-
-message Entity {
-  string id = 1;
-  int64 project_id = 2; // REQUIRED INT64
-  string name = 3;
-  repeated string tag_ids = 4; // List of text values, NOT objects
-  string created_at = 5; // REQUIRED STRING
-  string updated_at = 6;
-}
+## Local Run
+Run the service:
+```bash
+make run
+```
+Equivalent:
+```bash
+go run cmd/template/main.go
 ```
 
----
+Behavior notes:
+- Service auto-migrates DB schema on startup.
+- If NATS is unavailable, service logs a warning and continues.
+- Set `LOG_LEVEL=debug` for verbose request/repository/event logs.
 
-## ⚙️ Step 3: Compile Contracts (Makefile)
-
-Every time you change a `.proto`, you must recompile the Go stubs so backend code updates method signatures.
-
-Run in the project root:
+## Code Generation
+Regenerate protobuf Go stubs after editing `.proto`:
 ```bash
 make proto
 ```
+(uses `buf generate`)
 
----
-
-## 🐘 Step 4: Database (Strict .env and config Connection)
-
-Your microservices need a hardened PostgreSQL connection using a URL-format DSN.
-
-1. **Create a local `.env` file:**
-   ```env
-   GRPC_ADDR=0.0.0.0:50051  # Or with the unique port assigned by your network
-   DB_HOST=localhost
-   DB_PORT=5432
-   DB_USER=postgres
-   DB_PASSWORD=localpass  # CRITICAL: Never leave this empty or without an equals sign
-   DB_NAME=iaas_db
-   DB_SSLMODE=disable
-   ```
-
-2. **Module `internal/config/config.go`:**
-   This template file already parses integers correctly. You should not modify it beyond ensuring it reads variables from this `.env`.
-
----
-
-## 🛠️ Step 5: Standardize the Relational Model (GORM)
-
-Go to `internal/models/mydomain.go`. This is your physical database model.
-Your fields **MUST** inherit these strict GORM tags:
-(*Note: The folder is ALWAYS plural: `models`*).
-
-```go
-type Entity struct {
-	ID        uuid.UUID `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
-	ProjectID int64     `gorm:"index;not null"`
-	Name      string    `gorm:"type:text;not null"`
-
-	// Many-to-many relationships are "flattened" into comma-separated text:
-	TagIDs    string    `gorm:"type:text"`
-
-	CreatedAt time.Time `gorm:"autoCreateTime"`
-	UpdatedAt time.Time `gorm:"autoUpdateTime"`
-}
-
-// REQUIRED: UUID generator for record creation
-func (m *Entity) BeforeCreate(tx *gorm.DB) (err error) {
-	if m.ID == uuid.Nil { // or m.ID == "" if it were string
-		m.ID = uuid.New()
-	}
-	return nil
-}
+Generate HTML protobuf docs:
+```bash
+make docs
 ```
 
----
-
-Here you build the gRPC server that maps between Proto Requests and your GORM DB. This is where your `business logic` lives.
-
-**Golden Rule of Observability:**
-- Injecting `logger` fields into the service struct is **FORBIDDEN**.
-- The platform uses a centralized system in the `obs` package (via gRPC interceptors).
-- The struct should only have `repo` and `publisher`.
-
-```go
-type MyService struct {
-	pb.UnimplementedMyServiceServer
-	repo      repo.MyRepository
-	publisher eventregistry.EventPublisher
-}
+## Test and Validation
+Run all tests:
+```bash
+go test ./...
 ```
 
-**Critical Mapping Rule (Service Layer):**
-Databases use `time.Time` and flat `string` for relationships. Protobuf uses `string` and `repeated string`.
-
-```go
-func modelToProto(m *model.Entity) *pb.Entity {
-	p := &pb.Entity{
-		Id:        m.ID.String(),
-		ProjectId: m.ProjectID,
-		Name:      m.Name,
-		CreatedAt: m.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt: m.UpdatedAt.UTC().Format(time.RFC3339),
-	}
-
-    // Relationship Mapping (Rule 4):
-    if len(m.TagIDs) > 0 {
-        p.TagIds = strings.Split(m.TagIDs, ",")
-    }
-
-    return p
-}
-
-func protoToModel(p *pb.Entity) *model.Entity {
-    m := &model.Entity{
-        ProjectID: p.ProjectId,
-        Name:      p.Name,
-        // ...
-    }
-
-    // Reverse relationship mapping:
-    m.TagIDs = strings.Join(p.GetTagIds(), ",")
-
-    return m
-}
-```
-
----
-
-## 📡 Step 7: Event Registration (EventRegistry)
-
-To keep consistency in async communication (NATS), each service must have 4 files in `internal/eventregistry/`:
-
-1.  **`events.go`**: Defines payload `struct`s (example: `MyEventPayload`).
-2.  **`subjects.go`**: Defines subject constants with version prefix: `mydomain.v1.created`.
-3.  **`publisher.go`**: Standardized publishing logic.
-4.  **`subscriber.go`**: Standardized subscription/listening logic.
-
----
-
-## ✅ Step 8: Validate the Build
-
-After completing the previous steps, your gRPC microservice will be perfect.
-
-Test its integrity with:
+Run static compile check:
 ```bash
 go build ./...
 ```
-If the result shows no red error text, **you have completed the Golden Standard**. You can now sign your Git commits and push your PR.
 
----
+## gRPC API Examples
+Examples below use `grpcurl` against `localhost:50050`.
 
-# Added improvements
-## 1. Add configuration validation
-- Validate required env vars at startup instead of relying only on defaults.
-- Fail fast if critical settings like database or gRPC address are invalid.
-- Added a `Validate()` method on the config struct.
+### CreateDummyEntity
+Request:
+```bash
+grpcurl -plaintext -d '{
+  "dummyEntity": {
+    "projectId": 101,
+    "title": "first record",
+    "description": "demo",
+    "startDate": "2026-03-21T10:00:00Z",
+    "relatedEntityIds": ["a1", "b2"]
+  }
+}' localhost:50050 template.v1.TemplateService/CreateDummyEntity
+```
+Response shape:
+```json
+{
+  "dummyEntity": {
+    "id": "<uuid>",
+    "projectId": "101",
+    "title": "first record",
+    "description": "demo",
+    "startDate": "2026-03-21T10:00:00Z",
+    "relatedEntityIds": ["a1", "b2"],
+    "createdAt": "2026-03-21T10:00:01Z",
+    "updatedAt": "2026-03-21T10:00:01Z"
+  }
+}
+```
 
-## 2. Make error handling more consistent in gRPC handlers
-- Prefer returning structured gRPC status errors for all request validation failures.
-- Keep error messages consistent across create/get/update/delete methods.
-- Map “not found” cases to `codes.NotFound` instead of generic errors.
-- Add more verbose debug logging. 
+### GetDummyEntity
+Request:
+```bash
+grpcurl -plaintext -d '{"id":"<uuid>"}' localhost:50050 template.v1.TemplateService/GetDummyEntity
+```
+Response:
+```json
+{
+  "dummyEntity": {
+    "id": "<uuid>",
+    "projectId": "101",
+    "title": "first record",
+    "description": "demo",
+    "startDate": "2026-03-21T10:00:00Z",
+    "relatedEntityIds": ["a1", "b2"],
+    "createdAt": "2026-03-21T10:00:01Z",
+    "updatedAt": "2026-03-21T10:00:01Z"
+  }
+}
+```
 
-## 3.  Improve repository update behavior
-- Replace full-object saves with more explicit update logic where appropriate.
-- Avoid accidental overwrites of fields that the client did not intend to change.
-- Returning a clear error when an update target does not exist.
+### ListDummyEntities
+Request (first page):
+```bash
+grpcurl -plaintext -d '{"projectId":101,"limit":2}' localhost:50050 template.v1.TemplateService/ListDummyEntities
+```
+Response shape:
+```json
+{
+  "dummyEntities": [
+    {"id":"<uuid-1>","projectId":"101","title":"..."},
+    {"id":"<uuid-2>","projectId":"101","title":"..."}
+  ],
+  "nextPageToken": "v1:<opaque-cursor>",
+  "totalCount": "12"
+}
+```
+Request (next page):
+```bash
+grpcurl -plaintext -d '{"projectId":101,"limit":2,"pageToken":"v1:<opaque-cursor>"}' localhost:50050 template.v1.TemplateService/ListDummyEntities
+```
 
-## 4. Tighten pagination behavior
-- Use a more explicit pagination contract than a raw page token string.
-- Parse and validate the token carefully.
-- Returning metadata such as total count or next-page cursor.
+Pagination contract:
+- `project_id` is required.
+- `limit=0` defaults to `50`.
+- valid `limit` range is `1..1000`.
+- `page_token` supports the current versioned cursor format; malformed tokens are rejected.
 
-##  5. Make list filtering rules more explicit
-- Enforce tenant/project filtering consistently at the service boundary and repository boundary.
-- Rejecting requests that omit required project scope rather than silently broadening results.
+### UpdateDummyEntity
+Request:
+```bash
+grpcurl -plaintext -d '{
+  "dummyEntity": {
+    "id": "<uuid>",
+    "projectId": 101,
+    "title": "updated title",
+    "description": "updated",
+    "startDate": "2026-03-22T10:00:00Z",
+    "relatedEntityIds": ["x", "y"]
+  }
+}' localhost:50050 template.v1.TemplateService/UpdateDummyEntity
+```
 
-## 6. Improve NATS subscriber safety
-- Guard against nil NATS connections before subscribing.
-- Surface handler failures via structured logging and dead-letter publish attempts.
-- Make queue-group subscription configurable via `NATS_QUEUE_GROUP`.
+### DeleteDummyEntity
+Request:
+```bash
+grpcurl -plaintext -d '{"id":"<uuid>"}' localhost:50050 template.v1.TemplateService/DeleteDummyEntity
+```
+Response:
+```json
+{}
+```
+
+## Project Isolation and Layer Responsibilities
+
+### Project Isolation Rules
+- `project_id` is the tenant boundary.
+- List/count queries are rejected if `project_id <= 0`.
+- Repository methods enforce scoped filtering (`WHERE project_id = ?`) for list/count.
+- Service boundary validates project scope before calling repository.
+
+### Service Layer Responsibilities (`internal/server`)
+- Validate incoming gRPC requests.
+- Parse UUID/date strings and map protobuf <-> model.
+- Normalize and map domain/repository errors to gRPC status codes.
+- Orchestrate repository calls and response shaping.
+- Keep business logic out of `cmd/` bootstrap.
+
+### Repository Layer Responsibilities (`internal/repo`)
+- Execute database operations only.
+- Enforce tenant scoping rules for list/count.
+- Return `gorm.ErrRecordNotFound` when update/delete targets are absent.
+- Use explicit update maps to avoid unintended field overwrites.
+
+## Observability
+- Logging is centralized under `internal/obs`.
+- Unary interceptor logs method, status, and duration.
+- Request-scoped debug logs are enabled with `LOG_LEVEL=debug`.
+- Avoid embedding loggers as service struct fields.
+
+## NATS Subscriber Safety
+- Subscriber guards nil connections and invalid subscription inputs.
+- Queue group is configurable via `NATS_QUEUE_GROUP`.
+- Handler failures are logged and dead-letter publish is attempted to `<subject>.dlq`.
+
+## Troubleshooting
+
+### Invalid startup configuration
+Symptom:
+- startup fails with `invalid startup configuration`.
+
+Checks:
+- all required env vars are present in `.env`.
+- `GRPC_ADDR` is valid `host:port`.
+- `DB_PORT` is numeric and reachable.
+- `NATS_URL` is a valid URL.
+- `NATS_QUEUE_GROUP` is non-empty.
+
+### Database connection or migration failure
+Symptom:
+- `failed to connect database` or migration errors on startup.
+
+Checks:
+- PostgreSQL is running.
+- credentials and `DB_NAME` are correct.
+- Postgres extension/function availability matches schema expectations (for UUID default generation).
+
+### Protobuf changes not reflected in Go code
+Symptom:
+- compile errors after editing `.proto`.
+
+Fix:
+```bash
+make proto
+go test ./...
+```
+
+### Pagination request rejected
+Symptom:
+- `InvalidArgument` for list requests.
+
+Checks:
+- `projectId` is provided and > 0.
+- `limit` in valid range (`1..1000`, or `0` for default).
+- `pageToken` is a valid returned cursor.
+
+### Verbose logs not visible
+Symptom:
+- expected debug logs do not show.
+
+Fix:
+- set `LOG_LEVEL=debug` in environment and restart service.
+
+## Useful Commands
+```bash
+make proto      # regenerate protobuf code
+make docs       # generate HTML contract docs
+make run        # run service
+make tidy       # tidy go modules
+go test ./...   # run tests
+go build ./...  # compile all packages
+```
