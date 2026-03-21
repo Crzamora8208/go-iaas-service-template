@@ -211,3 +211,8 @@ If the result shows no red error text, **you have completed the Golden Standard*
 ##  5. Make list filtering rules more explicit
 - Enforce tenant/project filtering consistently at the service boundary and repository boundary.
 - Rejecting requests that omit required project scope rather than silently broadening results.
+
+## 6. Improve NATS subscriber safety
+- Guard against nil NATS connections before subscribing.
+- Surface handler failures via structured logging and dead-letter publish attempts.
+- Make queue-group subscription configurable via `NATS_QUEUE_GROUP`.

@@ -68,6 +68,7 @@ func main() {
 		defer nc.Drain()
 	}
 	publisher := eventregistry.NewPublisher(nc)
+	subscriber := eventregistry.NewSubscriber(nc, eventregistry.WithQueueGroup(cfg.NatsQueueGroup))
 
 	lis, err := net.Listen("tcp", cfg.GRPCAddr)
 	if err != nil {
@@ -83,7 +84,8 @@ func main() {
 	hs.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 
 	modelRepo := repo.NewTemplateRepository(gormDB)
-	_ = publisher // TODO: pass to service when events are integrated
+	_ = publisher  // TODO: pass to service when events are integrated
+	_ = subscriber // TODO: register async subscriptions when handlers are integrated
 	svc := server.NewTemplateService(modelRepo)
 	pb.RegisterTemplateServiceServer(grpcServer, svc)
 

@@ -21,28 +21,30 @@ import (
 // -----------------------------------------------------------------------------
 
 type Config struct {
-	GRPCAddr   string
-	DBHost     string
-	DBPort     string
-	DBName     string
-	DBUser     string
-	DBPassword string
-	DBSSLMode  string
-	NatsURL    string
+	GRPCAddr       string
+	DBHost         string
+	DBPort         string
+	DBName         string
+	DBUser         string
+	DBPassword     string
+	DBSSLMode      string
+	NatsURL        string
+	NatsQueueGroup string
 }
 
 func Load() (*Config, error) {
 	_ = godotenv.Load()
 
 	cfg := &Config{
-		GRPCAddr:   getEnv("GRPC_ADDR", "0.0.0.0:50199"), // Placeholder dummy port
-		DBHost:     getEnv("DB_HOST", "localhost"),
-		DBPort:     getEnv("DB_PORT", "5432"),
-		DBName:     getEnv("DB_NAME", "template_db"), // Unique database name
-		DBUser:     getEnv("DB_USER", "postgres"),
-		DBPassword: getEnv("DB_PASSWORD", ""),
-		DBSSLMode:  getEnv("DB_SSLMODE", "disable"),
-		NatsURL:    getEnv("NATS_URL", "nats://localhost:4222"),
+		GRPCAddr:       getEnv("GRPC_ADDR", "0.0.0.0:50199"), // Placeholder dummy port
+		DBHost:         getEnv("DB_HOST", "localhost"),
+		DBPort:         getEnv("DB_PORT", "5432"),
+		DBName:         getEnv("DB_NAME", "template_db"), // Unique database name
+		DBUser:         getEnv("DB_USER", "postgres"),
+		DBPassword:     getEnv("DB_PASSWORD", ""),
+		DBSSLMode:      getEnv("DB_SSLMODE", "disable"),
+		NatsURL:        getEnv("NATS_URL", "nats://localhost:4222"),
+		NatsQueueGroup: getEnv("NATS_QUEUE_GROUP", "workers"),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -136,6 +138,10 @@ func (c *Config) Validate() error {
 		if err != nil || strings.TrimSpace(u.Scheme) == "" || strings.TrimSpace(u.Host) == "" {
 			issues = append(issues, "NATS_URL must be a valid URL")
 		}
+	}
+
+	if strings.TrimSpace(c.NatsQueueGroup) == "" {
+		issues = append(issues, "NATS_QUEUE_GROUP is required")
 	}
 
 	if len(issues) > 0 {
