@@ -1,5 +1,5 @@
 version: v1
-name: buf.build/dynamicops/go-iaas-service-template
+name: buf.build/dynamicops/go-grpc-template
 breaking:
   use:
     - FILE

@@ -632,7 +632,7 @@ const file_proto_template_v1_template_proto_rawDesc = "" +
 	"\x11ListDummyEntities\x12%.template.v1.ListDummyEntitiesRequest\x1a&.template.v1.ListDummyEntitiesResponse\x12b\n" +
 	"\x11UpdateDummyEntity\x12%.template.v1.UpdateDummyEntityRequest\x1a&.template.v1.UpdateDummyEntityResponse\x12b\n" +
 	"\x11DeleteDummyEntity\x12%.template.v1.DeleteDummyEntityRequest\x1a&.template.v1.DeleteDummyEntityResponseB\xbc\x01\n" +
-	"\x0fcom.template.v1B\rTemplateProtoP\x01ZMgithub.com/dynamicops-ltd/go-iaas-service-template/gen/template/v1;templatev1\xa2\x02\x03TXX\xaa\x02\vTemplate.V1\xca\x02\vTemplate\\V1\xe2\x02\x17Template\\V1\\GPBMetadata\xea\x02\fTemplate::V1b\x06proto3"
+	"\x0fcom.template.v1B\rTemplateProtoP\x01ZMgithub.com/dynamicops-ltd/go-grpc-template/gen/template/v1;templatev1\xa2\x02\x03TXX\xaa\x02\vTemplate.V1\xca\x02\vTemplate\\V1\xe2\x02\x17Template\\V1\\GPBMetadata\xea\x02\fTemplate::V1b\x06proto3"
 
 var (
 	file_proto_template_v1_template_proto_rawDescOnce sync.Once

@@ -21,7 +21,7 @@ package template.v1;
 // 5. Structure every service with basic Create, Get, List, Update, Delete methods.
 // -----------------------------------------------------------------------------
 
-option go_package = "github.com/dynamicops-ltd/go-iaas-service-template/gen/template/v1;templatev1";
+option go_package = "github.com/dynamicops-ltd/go-grpc-template/gen/template/v1;templatev1";
 
 service TemplateService {
   rpc CreateDummyEntity(CreateDummyEntityRequest) returns (CreateDummyEntityResponse);

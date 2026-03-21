@@ -1,4 +1,4 @@
-module github.com/dynamicops-ltd/go-iaas-service-template
+module github.com/dynamicops-ltd/go-grpc-template
 
 go 1.25.0
 

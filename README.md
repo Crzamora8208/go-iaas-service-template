@@ -1,131 +1,122 @@
-# 🏗️ Guía Definitiva: Cómo crear un nuevo Microservicio IaaS ("Golden Standard")
+# 🏗️ Definitive Guide: How to Create a New Microservice ("Golden Standard")
 
-Este repositorio (`go-iaas-service-template`) contiene la arquitectura base estricta y limpia que todos los microservicios de la plataforma Eric deben seguir.
+This repository (`go-grpc-template`) contains the strict and clean base architecture that all Eric platform microservices must follow.
 
-A continuación, encontrarás el paso a paso exacto para **clonar este repositorio y crear un nuevo microservicio** funcional, aplicando las reglas de infraestructura, base de datos y Protobuf.
+Below, you will find the exact step-by-step process to **clone this repository and create a new functional microservice**, applying the infrastructure, database, and Protobuf rules.
 
 ---
 
-## 🚀 Paso 1: Clonar y Preparar el Repositorio
+## 🚀 Step 1: Clone and Prepare the Repository
 
-1. **Copiar el Template:**
-   Haz una copia local completa de esta carpeta y renómbrala al nombre de tu nuevo servicio (por ejemplo, `go-iaas-service-midominio`).
+1. **Copy the Template:**
+   Make a full local copy of this folder and rename it to your new service name (for example, `go-iaas-service-mydomain`).
 
-2. **Reemplazar el Nombre del Módulo:**
-   Abre el archivo `go.mod` y cambia la primera línea:
+2. **Replace the Module Name:**
+   Open the `go.mod` file and change the first line:
    ```go
-   module github.com/dynamicops-ltd/go-iaas-service-midominio
+   module github.com/dynamicops-ltd/go-iaas-service-mydomain
    ```
-   *Nota: Debes hacer un Buscar/Reemplazar global en todo el proyecto cambiando `go-iaas-service-template` por `go-iaas-service-midominio` (para no romper los imports en el código).*
+   *Note: You must do a global Find/Replace across the whole project, changing `go-grpc-template` to `go-iaas-service-mydomain` (so imports do not break in the code).*
 
-3. **Renombrar directorios y archivos core:**
-   - Renombra la carpeta `proto/template` a `proto/midominio`.
-   - Renombra `cmd/template` a `cmd/midominio`.
+3. **Rename core directories and files:**
+   - Rename the `proto/template` folder to `proto/mydomain`.
+   - Rename `cmd/template` to `cmd/mydomain`.
 
 ---
 
-## 📜 Paso 2: Definir el Contrato (Protobuf)
+## 📜 Step 2: Define the Contract (Protobuf)
 
-El diseño comienza siempre por el archivo `.proto`. Ve al directorio `proto/` (ahora `proto/midominio/v1/midominio.proto`) y define tus mensajes respetando estas **Reglas de Oro Inquebrantables**:
+Design always starts with the `.proto` file. Go to the `proto/` directory (now `proto/mydomain/v1/mydomain.proto`) and define your messages following these **Unbreakable Golden Rules**:
 
-1. **IDs de Sistema:** Toda llave principal (`id`, `user_id`) debe ser **`string`** (por debajo serán UUIDs).
-2. **Aislamiento de Proyecto (ProjectID):** Es el **ÚNICO** ID en todo el sistema que debe ser **`int64`**. NINGÚN servicio puede obviar este campo.
-3. **Fechas:** Todo `created_at`, `updated_at` o fecha de negocio debe viajar a través de gRPC como **`string`** (Formato RFC3339 UTC).
-4. **Relaciones (Regla de Oro #4):** Los arreglos de relaciones (IDs de otras entidades) **SIEMPRE** se definen como **`repeated string related_ids`**.
-   *   **⚠️ ADVERTENCIA:** El cliente (Bruno/Frontend) **DEBE** enviar una lista de textos puros `["id-1", "id-2"]`. Si envía objetos `[{"id": "id-1"}]`, el sistema fallará o guardará basura (`[object Object]`).
+1. **System IDs:** Every primary key (`id`, `user_id`) must be **`string`** (under the hood they will be UUIDs).
+2. **Project Isolation (ProjectID):** This is the **ONLY** ID in the entire system that must be **`int64`**.
+3. **Dates:** Every `created_at`, `updated_at`, or business date must travel through gRPC as **`string`** (RFC3339 UTC format).
+4. **Relations (Golden Rule #4):** Relationship arrays (IDs from other entities) are **ALWAYS** defined as **`repeated string related_ids`**.
+   *   **⚠️ WARNING:** The client (Bruno/Frontend) **MUST** send a plain text list `["id-1", "id-2"]`. If it sends objects `[{"id": "id-1"}]`, the system will fail or store garbage (`[object Object]`).
 
-**Ejemplo de Proto Perfecto:**
+**Example of a Perfect Proto:**
 ```protobuf
-message Entidad {
+syntax = "proto3";
+
+message Entity {
   string id = 1;
-  int64 project_id = 2; // OBLIGATORIO INT64
+  int64 project_id = 2; // REQUIRED INT64
   string name = 3;
-  repeated string tag_ids = 4; // Lista de textos, NO objetos
-  string created_at = 5; // OBLIGATORIO STRING
+  repeated string tag_ids = 4; // List of text values, NOT objects
+  string created_at = 5; // REQUIRED STRING
   string updated_at = 6;
 }
 ```
 
 ---
 
-## ⚙️ Paso 3: Compilar los Contratos (Makefile)
+## ⚙️ Step 3: Compile Contracts (Makefile)
 
-Cada vez que alteres un `.proto`, debes recompilar los *stubs* de Go para que el código backend actualice sus firmas de métodos.
+Every time you change a `.proto`, you must recompile the Go stubs so backend code updates method signatures.
 
-Ejecuta en consola en la raíz de tu proyecto:
+Run in the project root:
 ```bash
 make proto
 ```
-*(El `Makefile` ya está diseñado para ejecutar `buf generate` y acto seguido un `go mod tidy` para limpiar ramas muertas).*
 
 ---
 
-## 🐘 Paso 4: Base de Datos (Conexión Estricta .env y config)
+## 🐘 Step 4: Database (Strict .env and config Connection)
 
-Tus microservicios necesitan una conexión blindada a PostgreSQL usando DSN en formato URL.
+Your microservices need a hardened PostgreSQL connection using a URL-format DSN.
 
-1. **Crea el archivo `.env` local:**
+1. **Create a local `.env` file:**
    ```env
-   GRPC_PORT=50051  # O el puerto único que la red te haya asignado
+   GRPC_ADDR=0.0.0.0:50051  # Or with the unique port assigned by your network
    DB_HOST=localhost
    DB_PORT=5432
    DB_USER=postgres
-   DB_PASSWORD=localpass  # CRÍTICO: Nunca dejes esto vacío o sin signo igual
+   DB_PASSWORD=localpass  # CRITICAL: Never leave this empty or without an equals sign
    DB_NAME=iaas_db
    DB_SSLMODE=disable
    ```
 
-2. **Módulo `internal/config/config.go`:**
-   Este archivo del template ya parsea correctamente enteros. No debes modificarlo más allá de asegurarte de que lee las variables de ese `.env`.
-
-3. **Iniciador `internal/server/database.go`:**
-   Asegúrate de que la conexión `dsn` usa el formato estricto *Postgres URL*:
-   ```go
-   dsn := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=%s",
-		cfg.DBUser, cfg.DBPass, cfg.DBHost, cfg.DBPort, cfg.DBName, cfg.DBSSL)
-   ```
+2. **Module `internal/config/config.go`:**
+   This template file already parses integers correctly. You should not modify it beyond ensuring it reads variables from this `.env`.
 
 ---
 
-## 🛠️ Paso 5: Estandarizar el Modelo Relacional (GORM)
+## 🛠️ Step 5: Standardize the Relational Model (GORM)
 
-Ve a `internal/models/midominio.go`. Este es tu modelo físico de base de datos.
-Tus campos **DEBEN** heredar estas etiquetas GORM estrictas:
-(*Nota: La carpeta SIEMPRE es plural `models`*).
+Go to `internal/models/mydomain.go`. This is your physical database model.
+Your fields **MUST** inherit these strict GORM tags:
+(*Note: The folder is ALWAYS plural: `models`*).
 
 ```go
-type Entidad struct {
+type Entity struct {
 	ID        uuid.UUID `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
 	ProjectID int64     `gorm:"index;not null"`
 	Name      string    `gorm:"type:text;not null"`
 
-	// Relaciones N a M se "aplastan" en texto separado por comas:
-	TagIDs    string    `gorm:"type:text"` 
-	
+	// Many-to-many relationships are "flattened" into comma-separated text:
+	TagIDs    string    `gorm:"type:text"`
+
 	CreatedAt time.Time `gorm:"autoCreateTime"`
 	UpdatedAt time.Time `gorm:"autoUpdateTime"`
 }
 
-// OBLIGATORIO: Generador de UUID para la creación de registros
-func (m *Entidad) BeforeCreate(tx *gorm.DB) (err error) {
-	if m.ID == uuid.Nil { // o m.ID == "" si fuese string
+// REQUIRED: UUID generator for record creation
+func (m *Entity) BeforeCreate(tx *gorm.DB) (err error) {
+	if m.ID == uuid.Nil { // or m.ID == "" if it were string
 		m.ID = uuid.New()
 	}
 	return nil
 }
 ```
 
-// IMPORTANTE: La función AutoMigrate NO debe estar aquí. 
-// Se define inline en `internal/db/db.go` para mantener los modelos limpios.
-
 ---
 
-Aquí construyes el servidor gRPC que mapea entre los Proto Request y tu DB GORM.
+Here you build the gRPC server that maps between Proto Requests and your GORM DB. This is where your `business logic` lives.
 
-**Regla de Oro de Observabilidad:**
-- **PROHIBIDO** inyectar campos `logger` en el struct del servicio. 
-- La plataforma usa un sistema centralizado en el paquete `obs` (vía interceptores gRPC).
-- El struct solo debe tener `repo` y `publisher`.
+**Golden Rule of Observability:**
+- Injecting `logger` fields into the service struct is **FORBIDDEN**.
+- The platform uses a centralized system in the `obs` package (via gRPC interceptors).
+- The struct should only have `repo` and `publisher`.
 
 ```go
 type MyService struct {
@@ -135,62 +126,60 @@ type MyService struct {
 }
 ```
 
-**Regla vital de Mapeo (Capa de Servicio):**
-Las bases de datos se manejan en `time.Time` y las relaciones en `string` plano. Protobuf usa `string` y `repeated string`.
+**Critical Mapping Rule (Service Layer):**
+Databases use `time.Time` and flat `string` for relationships. Protobuf uses `string` and `repeated string`.
 
 ```go
-func modelToProto(m *model.Entidad) *pb.Entidad {
-	p := &pb.Entidad{
+func modelToProto(m *model.Entity) *pb.Entity {
+	p := &pb.Entity{
 		Id:        m.ID.String(),
 		ProjectId: m.ProjectID,
 		Name:      m.Name,
 		CreatedAt: m.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt: m.UpdatedAt.UTC().Format(time.RFC3339),
 	}
-    
-    // Mapeo de Relaciones (Regla 4):
+
+    // Relationship Mapping (Rule 4):
     if len(m.TagIDs) > 0 {
         p.TagIds = strings.Split(m.TagIDs, ",")
     }
-    
+
     return p
 }
 
-func protoToModel(p *pb.Entidad) *model.Entidad {
-    m := &model.Entidad{
+func protoToModel(p *pb.Entity) *model.Entity {
+    m := &model.Entity{
         ProjectID: p.ProjectId,
         Name:      p.Name,
         // ...
     }
-    
-    // Mapeo inverso de Relaciones:
+
+    // Reverse relationship mapping:
     m.TagIDs = strings.Join(p.GetTagIds(), ",")
-    
+
     return m
 }
 ```
 
 ---
 
----
+## 📡 Step 7: Event Registration (EventRegistry)
 
-## 📡 Paso 7: Registro de Eventos (EventRegistry)
+To keep consistency in async communication (NATS), each service must have 4 files in `internal/eventregistry/`:
 
-Para mantener la consistencia en la comunicación asíncrona (NATS), cada servicio debe tener 4 archivos en `internal/eventregistry/`:
-
-1.  **`events.go`**: Define los `structs` de los payloads (ej: `MyEventPayload`).
-2.  **`subjects.go`**: Define las constantes de los sujetos con prefijo de versión: `midominio.v1.created`.
-3.  **`publisher.go`**: Lógica estandarizada de publicación.
-4.  **`subscriber.go`**: Lógica estandarizada de suscripción/escucha.
+1.  **`events.go`**: Defines payload `struct`s (example: `MyEventPayload`).
+2.  **`subjects.go`**: Defines subject constants with version prefix: `mydomain.v1.created`.
+3.  **`publisher.go`**: Standardized publishing logic.
+4.  **`subscriber.go`**: Standardized subscription/listening logic.
 
 ---
 
-## ✅ Paso 8: Validar la Compilación
+## ✅ Step 8: Validate the Build
 
-Terminados los pasos anteriores, tu microservicio gRPC será perfecto. 
+After completing the previous steps, your gRPC microservice will be perfect.
 
-Prueba su integridad con:
+Test its integrity with:
 ```bash
 go build ./...
 ```
-Si el resultado no muestra ningún texto de error rojo, **has completado el Golden Standard**. Ahora puedes enviar tus firmas de Git y empujar tu PR.
+If the result shows no red error text, **you have completed the Golden Standard**. You can now sign your Git commits and push your PR.

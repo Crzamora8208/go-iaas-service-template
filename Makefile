@@ -6,7 +6,6 @@ GEN_DIR := gen
 # Build the protobuf definitions
 proto:
 	buf generate
-	go mod tidy
 
 # Run the service locally
 run:
@@ -23,9 +22,7 @@ docs:
 # Tidy up the go modules
 tidy:
 	go mod tidy
-	go mod vendor
 
 # Clean up generated files
 clean:
 	rm -rf $(GEN_DIR)/*
-	rm -rf docs/*

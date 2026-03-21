@@ -4,7 +4,7 @@ managed:
 plugins:
   - name: go
     out: .
-    opt: module=github.com/dynamicops-ltd/go-iaas-service-template
+    opt: module=github.com/dynamicops-ltd/go-grpc-template
   - name: go-grpc
     out: .
-    opt: module=github.com/dynamicops-ltd/go-iaas-service-template,require_unimplemented_servers=false
+    opt: module=github.com/dynamicops-ltd/go-grpc-template,require_unimplemented_servers=false

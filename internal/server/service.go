@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	pb "github.com/dynamicops-ltd/go-iaas-service-template/gen/template/v1"
-	"github.com/dynamicops-ltd/go-iaas-service-template/internal/models"
-	"github.com/dynamicops-ltd/go-iaas-service-template/internal/repo"
+	pb "github.com/dynamicops-ltd/go-grpc-template/gen/template/v1"
+	"github.com/dynamicops-ltd/go-grpc-template/internal/models"
+	"github.com/dynamicops-ltd/go-grpc-template/internal/repo"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

@@ -3,7 +3,7 @@ package repo
 import (
 	"context"
 
-	"github.com/dynamicops-ltd/go-iaas-service-template/internal/models"
+	"github.com/dynamicops-ltd/go-grpc-template/internal/models"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )

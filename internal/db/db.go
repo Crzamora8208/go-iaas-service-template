@@ -4,7 +4,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/dynamicops-ltd/go-iaas-service-template/internal/models"
+	"github.com/dynamicops-ltd/go-grpc-template/internal/models"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
