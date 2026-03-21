@@ -34,18 +34,35 @@ type DummyEntity struct {
 	ID               uuid.UUID  `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
 	ProjectID        int64      `gorm:"index;not null"`
 	Title            string     `gorm:"type:text;not null"`
-	Description      string     `gorm:"type:text"`
+	Description      string     `gorm:"type:text;not null;default:''"`
 	StartDate        *time.Time `gorm:"type:timestamp;not null"`
-	RelatedEntityIDs string     `gorm:"type:text"` // Comma-separated internally, mapped from Protobuf 'repeated string'
-	CreatedAt        time.Time  `gorm:"type:timestamp;autoCreateTime"`
-	UpdatedAt        time.Time  `gorm:"type:timestamp;autoUpdateTime"`
+	RelatedEntityIDs string     `gorm:"type:text;not null;default:''"` // Comma-separated internally, mapped from Protobuf 'repeated string'
+	CreatedAt        time.Time  `gorm:"type:timestamp;not null;autoCreateTime"`
+	UpdatedAt        time.Time  `gorm:"type:timestamp;not null;autoUpdateTime"`
 }
 
 func (m *DummyEntity) BeforeCreate(tx *gorm.DB) (err error) {
 	if m.ID == uuid.Nil {
 		m.ID = uuid.New()
 	}
+	m.normalizeUTC()
 	return nil
 }
 
+func (m *DummyEntity) BeforeSave(tx *gorm.DB) (err error) {
+	m.normalizeUTC()
+	return nil
+}
 
+func (m *DummyEntity) normalizeUTC() {
+	if m.StartDate != nil {
+		t := m.StartDate.UTC()
+		m.StartDate = &t
+	}
+	if !m.CreatedAt.IsZero() {
+		m.CreatedAt = m.CreatedAt.UTC()
+	}
+	if !m.UpdatedAt.IsZero() {
+		m.UpdatedAt = m.UpdatedAt.UTC()
+	}
+}

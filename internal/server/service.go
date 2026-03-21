@@ -89,7 +89,8 @@ func pbToDummyEntity(p *pb.DummyEntity) *models.DummyEntity {
 	// Convert external dates
 	if p.GetStartDate() != "" {
 		if t, err := time.Parse(time.RFC3339, p.GetStartDate()); err == nil {
-			m.StartDate = &t
+			tUTC := t.UTC()
+			m.StartDate = &tUTC
 		}
 	}
 	return m
