@@ -45,7 +45,10 @@ import (
 func main() {
 	obs.Init()
 	logger := obs.Logger("template", "main")
-	cfg := config.Load()
+	cfg, err := config.Load()
+	if err != nil {
+		logger.Fatal().Err(err).Msg("invalid startup configuration")
+	}
 
 	gormDB, err := db.OpenAndMigrate(cfg.PostgresDSN())
 	if err != nil {

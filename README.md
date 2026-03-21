@@ -183,3 +183,9 @@ Test its integrity with:
 go build ./...
 ```
 If the result shows no red error text, **you have completed the Golden Standard**. You can now sign your Git commits and push your PR.
+
+## Added improvements
+### 1. Add configuration validation
+- Validate required env vars at startup instead of relying only on defaults.
+- Fail fast if critical settings like database or gRPC address are invalid.
+- Added a `Validate()` method on the config struct.
