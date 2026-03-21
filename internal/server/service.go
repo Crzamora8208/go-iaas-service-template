@@ -2,8 +2,11 @@ package server
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -47,6 +50,17 @@ import (
 type TemplateService struct {
 	pb.UnimplementedTemplateServiceServer
 	repo repo.TemplateRepository
+}
+
+const (
+	defaultListLimit = 50
+	maxListLimit     = 1000
+	pageTokenPrefix  = "v1:"
+)
+
+type listCursor struct {
+	Version int `json:"v"`
+	Offset  int `json:"offset"`
 }
 
 func NewTemplateService(r repo.TemplateRepository) *TemplateService {
@@ -192,6 +206,60 @@ func mapRepoError(ctx context.Context, err error, action string) error {
 	return debugStatusError(codes.Internal, fmt.Sprintf("failed to %s dummy_entity", action), err)
 }
 
+func parseListPageToken(raw string) (int, error) {
+	token := strings.TrimSpace(raw)
+	if token == "" {
+		return 0, nil
+	}
+	if strings.HasPrefix(token, pageTokenPrefix) {
+		encoded := strings.TrimPrefix(token, pageTokenPrefix)
+		if encoded == "" {
+			return 0, status.Error(codes.InvalidArgument, "page_token is invalid")
+		}
+		b, err := base64.RawURLEncoding.DecodeString(encoded)
+		if err != nil {
+			return 0, status.Error(codes.InvalidArgument, "page_token is invalid")
+		}
+		var c listCursor
+		if err := json.Unmarshal(b, &c); err != nil {
+			return 0, status.Error(codes.InvalidArgument, "page_token is invalid")
+		}
+		if c.Version != 1 || c.Offset < 0 {
+			return 0, status.Error(codes.InvalidArgument, "page_token is invalid")
+		}
+		return c.Offset, nil
+	}
+	for _, ch := range token {
+		if ch < '0' || ch > '9' {
+			return 0, status.Error(codes.InvalidArgument, "page_token is invalid")
+		}
+	}
+	offset, err := strconv.Atoi(token)
+	if err != nil || offset < 0 {
+		return 0, status.Error(codes.InvalidArgument, "page_token is invalid")
+	}
+	return offset, nil
+}
+
+func formatListPageToken(nextOffset int) string {
+	c := listCursor{Version: 1, Offset: nextOffset}
+	b, err := json.Marshal(c)
+	if err != nil {
+		return ""
+	}
+	return pageTokenPrefix + base64.RawURLEncoding.EncodeToString(b)
+}
+
+func validateListLimit(raw int32) (int, error) {
+	if raw == 0 {
+		return defaultListLimit, nil
+	}
+	if raw < 0 || raw > maxListLimit {
+		return 0, status.Errorf(codes.InvalidArgument, "limit must be between 1 and %d", maxListLimit)
+	}
+	return int(raw), nil
+}
+
 func (s *TemplateService) CreateDummyEntity(ctx context.Context, req *pb.CreateDummyEntityRequest) (*pb.CreateDummyEntityResponse, error) {
 	logger := obs.LoggerFromContext(ctx).With().
 		Str("layer", "service").
@@ -251,34 +319,46 @@ func (s *TemplateService) ListDummyEntities(ctx context.Context, req *pb.ListDum
 		logger.Debug().Msg("list_dummy_entities_failed: request is nil")
 		return nil, status.Error(codes.InvalidArgument, "request is required")
 	}
-	limit := int(req.GetLimit())
-	if limit <= 0 || limit > 1000 {
-		logger.Debug().Int("raw_limit", int(req.GetLimit())).Msg("list_dummy_entities_normalized_limit_to_default")
-		limit = 50
+	limit, err := validateListLimit(req.GetLimit())
+	if err != nil {
+		logger.Debug().Err(err).Int("raw_limit", int(req.GetLimit())).Msg("list_dummy_entities_failed: invalid limit")
+		return nil, err
 	}
-	offset := 0
-	if req.GetPageToken() != "" {
-		fmt.Sscanf(req.GetPageToken(), "%d", &offset)
+	offset, err := parseListPageToken(req.GetPageToken())
+	if err != nil {
+		logger.Debug().Err(err).Str("page_token", req.GetPageToken()).Msg("list_dummy_entities_failed: invalid page token")
+		return nil, err
+	}
+	totalCount, err := s.repo.CountDummyEntities(ctx, req.GetProjectId())
+	if err != nil {
+		logger.Debug().Err(err).Msg("list_dummy_entities_failed: count query error")
+		return nil, mapRepoError(ctx, err, "list")
 	}
 	logger.Debug().
 		Int("limit", limit).
 		Int("offset", offset).
+		Int64("total_count", totalCount).
 		Int64("project_id", req.GetProjectId()).
 		Msg("list_dummy_entities_repo_call")
 	items, err := s.repo.ListDummyEntities(ctx, int64(limit), int64(offset), req.GetProjectId())
 	if err != nil {
 		logger.Debug().Err(err).Msg("list_dummy_entities_failed: repository error")
-		return nil, err
+		return nil, mapRepoError(ctx, err, "list")
 	}
-	resp := &pb.ListDummyEntitiesResponse{DummyEntities: make([]*pb.DummyEntity, 0, len(items))}
+	resp := &pb.ListDummyEntitiesResponse{
+		DummyEntities: make([]*pb.DummyEntity, 0, len(items)),
+		TotalCount:    totalCount,
+	}
 	for i := range items {
 		resp.DummyEntities = append(resp.DummyEntities, dummyEntityToPb(&items[i]))
 	}
-	if len(items) == limit {
-		resp.NextPageToken = fmt.Sprintf("%d", offset+limit)
+	nextOffset := int64(offset) + int64(len(items))
+	if nextOffset < totalCount {
+		resp.NextPageToken = formatListPageToken(int(nextOffset))
 	}
 	logger.Debug().
 		Int("result_count", len(items)).
+		Int64("total_count", resp.GetTotalCount()).
 		Str("next_page_token", resp.GetNextPageToken()).
 		Msg("list_dummy_entities_success")
 	return resp, nil

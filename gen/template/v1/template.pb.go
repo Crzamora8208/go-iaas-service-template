@@ -34,8 +34,8 @@ type DummyEntity struct {
 	// CRITICAL: ManyToMany relations must be requested from the front as Protobuf Arrays context.
 	// There are NO DB joins. Just pass the raw UUIDs!
 	RelatedEntityIds []string `protobuf:"bytes,6,rep,name=related_entity_ids,json=relatedEntityIds,proto3" json:"related_entity_ids,omitempty"`
-	CreatedAt        string   `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt        string   `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	CreatedAt        string   `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"` // RFC3339
+	UpdatedAt        string   `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"` // RFC3339
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -368,6 +368,7 @@ type ListDummyEntitiesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	DummyEntities []*DummyEntity         `protobuf:"bytes,1,rep,name=dummy_entities,json=dummyEntities,proto3" json:"dummy_entities,omitempty"`
 	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	TotalCount    int64                  `protobuf:"varint,3,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -414,6 +415,13 @@ func (x *ListDummyEntitiesResponse) GetNextPageToken() string {
 		return x.NextPageToken
 	}
 	return ""
+}
+
+func (x *ListDummyEntitiesResponse) GetTotalCount() int64 {
+	if x != nil {
+		return x.TotalCount
+	}
+	return 0
 }
 
 type UpdateDummyEntityRequest struct {
@@ -615,10 +623,12 @@ const file_proto_template_v1_template_proto_rawDesc = "" +
 	"\n" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x03 \x01(\x03R\tprojectId\"\x84\x01\n" +
+	"project_id\x18\x03 \x01(\x03R\tprojectId\"\xa5\x01\n" +
 	"\x19ListDummyEntitiesResponse\x12?\n" +
 	"\x0edummy_entities\x18\x01 \x03(\v2\x18.template.v1.DummyEntityR\rdummyEntities\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"W\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1f\n" +
+	"\vtotal_count\x18\x03 \x01(\x03R\n" +
+	"totalCount\"W\n" +
 	"\x18UpdateDummyEntityRequest\x12;\n" +
 	"\fdummy_entity\x18\x01 \x01(\v2\x18.template.v1.DummyEntityR\vdummyEntity\"X\n" +
 	"\x19UpdateDummyEntityResponse\x12;\n" +
@@ -631,8 +641,8 @@ const file_proto_template_v1_template_proto_rawDesc = "" +
 	"\x0eGetDummyEntity\x12\".template.v1.GetDummyEntityRequest\x1a#.template.v1.GetDummyEntityResponse\x12b\n" +
 	"\x11ListDummyEntities\x12%.template.v1.ListDummyEntitiesRequest\x1a&.template.v1.ListDummyEntitiesResponse\x12b\n" +
 	"\x11UpdateDummyEntity\x12%.template.v1.UpdateDummyEntityRequest\x1a&.template.v1.UpdateDummyEntityResponse\x12b\n" +
-	"\x11DeleteDummyEntity\x12%.template.v1.DeleteDummyEntityRequest\x1a&.template.v1.DeleteDummyEntityResponseB\xbc\x01\n" +
-	"\x0fcom.template.v1B\rTemplateProtoP\x01ZMgithub.com/dynamicops-ltd/go-grpc-template/gen/template/v1;templatev1\xa2\x02\x03TXX\xaa\x02\vTemplate.V1\xca\x02\vTemplate\\V1\xe2\x02\x17Template\\V1\\GPBMetadata\xea\x02\fTemplate::V1b\x06proto3"
+	"\x11DeleteDummyEntity\x12%.template.v1.DeleteDummyEntityRequest\x1a&.template.v1.DeleteDummyEntityResponseB\xb4\x01\n" +
+	"\x0fcom.template.v1B\rTemplateProtoP\x01ZEgithub.com/dynamicops-ltd/go-grpc-template/gen/template/v1;templatev1\xa2\x02\x03TXX\xaa\x02\vTemplate.V1\xca\x02\vTemplate\\V1\xe2\x02\x17Template\\V1\\GPBMetadata\xea\x02\fTemplate::V1b\x06proto3"
 
 var (
 	file_proto_template_v1_template_proto_rawDescOnce sync.Once

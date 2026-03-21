@@ -79,6 +79,7 @@ message ListDummyEntitiesRequest {
 message ListDummyEntitiesResponse {
   repeated DummyEntity dummy_entities = 1;
   string next_page_token = 2;
+  int64 total_count = 3;
 }
 
 message UpdateDummyEntityRequest { DummyEntity dummy_entity = 1; }

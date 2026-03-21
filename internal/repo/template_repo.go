@@ -23,6 +23,7 @@ import (
 type TemplateRepository interface {
 	CreateDummyEntity(ctx context.Context, o *models.DummyEntity) error
 	GetDummyEntity(ctx context.Context, id uuid.UUID) (*models.DummyEntity, error)
+	CountDummyEntities(ctx context.Context, projectID int64) (int64, error)
 	ListDummyEntities(ctx context.Context, limit, offset, projectID int64) ([]models.DummyEntity, error)
 	UpdateDummyEntity(ctx context.Context, o *models.DummyEntity) error
 	DeleteDummyEntity(ctx context.Context, id uuid.UUID) error
@@ -61,6 +62,22 @@ func (r *gormTemplateRepository) GetDummyEntity(ctx context.Context, id uuid.UUI
 	}
 	logger.Debug().Str("id", id.String()).Msg("repository_get_dummy_entity_success")
 	return &m, err
+}
+
+func (r *gormTemplateRepository) CountDummyEntities(ctx context.Context, pID int64) (int64, error) {
+	logger := obs.LoggerFromContext(ctx).With().Str("layer", "repository").Str("repo.method", "CountDummyEntities").Logger()
+	logger.Debug().Int64("project_id", pID).Msg("repository_count_dummy_entities_start")
+	q := r.db.WithContext(ctx).Model(&models.DummyEntity{})
+	if pID > 0 {
+		q = q.Where("project_id = ?", pID)
+	}
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		logger.Debug().Err(err).Int64("project_id", pID).Msg("repository_count_dummy_entities_failed")
+		return 0, err
+	}
+	logger.Debug().Int64("project_id", pID).Int64("total_count", total).Msg("repository_count_dummy_entities_success")
+	return total, nil
 }
 
 func (r *gormTemplateRepository) ListDummyEntities(ctx context.Context, limit, offset, pID int64) ([]models.DummyEntity, error) {

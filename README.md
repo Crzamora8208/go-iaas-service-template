@@ -184,20 +184,27 @@ go build ./...
 ```
 If the result shows no red error text, **you have completed the Golden Standard**. You can now sign your Git commits and push your PR.
 
-## Added improvements
-### 1. Add configuration validation
+---
+
+# Added improvements
+## 1. Add configuration validation
 - Validate required env vars at startup instead of relying only on defaults.
 - Fail fast if critical settings like database or gRPC address are invalid.
 - Added a `Validate()` method on the config struct.
 
-### 2. Make error handling more consistent in gRPC handlers
+## 2. Make error handling more consistent in gRPC handlers
 - Prefer returning structured gRPC status errors for all request validation failures.
 - Keep error messages consistent across create/get/update/delete methods.
 - Map “not found” cases to `codes.NotFound` instead of generic errors.
 - Add more verbose debug logging. 
 
-### 3.  Improve repository update behavior
+## 3.  Improve repository update behavior
 - Replace full-object saves with more explicit update logic where appropriate.
 - Avoid accidental overwrites of fields that the client did not intend to change.
-- Consider returning a clear error when an update target does not exist.
+- Returning a clear error when an update target does not exist.
+
+## 4. Tighten pagination behavior
+- Use a more explicit pagination contract than a raw page token string.
+- Parse and validate the token carefully.
+- Returning metadata such as total count or next-page cursor.
 
