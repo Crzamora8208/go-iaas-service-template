@@ -194,4 +194,4 @@ If the result shows no red error text, **you have completed the Golden Standard*
 - Prefer returning structured gRPC status errors for all request validation failures.
 - Keep error messages consistent across create/get/update/delete methods.
 - Map “not found” cases to `codes.NotFound` instead of generic errors.
-- Add 
+- Add more verbose debug logging. 
