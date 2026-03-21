@@ -98,10 +98,24 @@ func (r *gormTemplateRepository) ListDummyEntities(ctx context.Context, limit, o
 func (r *gormTemplateRepository) UpdateDummyEntity(ctx context.Context, o *models.DummyEntity) error {
 	logger := obs.LoggerFromContext(ctx).With().Str("layer", "repository").Str("repo.method", "UpdateDummyEntity").Logger()
 	logger.Debug().Str("id", o.ID.String()).Interface("entity", o).Msg("repository_update_dummy_entity_start")
-	err := r.db.WithContext(ctx).Save(o).Error
-	if err != nil {
-		logger.Debug().Err(err).Str("id", o.ID.String()).Msg("repository_update_dummy_entity_failed")
-		return err
+	updates := map[string]interface{}{
+		"project_id":         o.ProjectID,
+		"title":              o.Title,
+		"description":        o.Description,
+		"start_date":         o.StartDate,
+		"related_entity_ids": o.RelatedEntityIDs,
+	}
+	tx := r.db.WithContext(ctx).
+		Model(&models.DummyEntity{}).
+		Where("id = ?", o.ID).
+		Updates(updates)
+	if tx.Error != nil {
+		logger.Debug().Err(tx.Error).Str("id", o.ID.String()).Msg("repository_update_dummy_entity_failed")
+		return tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		logger.Debug().Str("id", o.ID.String()).Msg("repository_update_dummy_entity_not_found")
+		return gorm.ErrRecordNotFound
 	}
 	logger.Debug().Str("id", o.ID.String()).Msg("repository_update_dummy_entity_success")
 	return nil

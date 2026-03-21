@@ -195,3 +195,9 @@ If the result shows no red error text, **you have completed the Golden Standard*
 - Keep error messages consistent across create/get/update/delete methods.
 - Map “not found” cases to `codes.NotFound` instead of generic errors.
 - Add more verbose debug logging. 
+
+### 3.  Improve repository update behavior
+- Replace full-object saves with more explicit update logic where appropriate.
+- Avoid accidental overwrites of fields that the client did not intend to change.
+- Consider returning a clear error when an update target does not exist.
+
