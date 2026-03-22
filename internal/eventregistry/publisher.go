@@ -13,6 +13,7 @@ var eventLogger = obs.Logger("template", "eventregistry")
 // EventPublisher defines the interface for publishing events.
 type EventPublisher interface {
 	Publish(subject string, payload any) error
+	PublishSubject(subject Subject, payload any) error
 }
 
 // Publisher implements EventPublisher using a shared NATS connection.
@@ -28,7 +29,7 @@ func (p *Publisher) Publish(subject string, payload interface{}) error {
 		eventLogger.Debug().Str("subject", subject).Msg("publish_skipped: nats unavailable")
 		return nil
 	}
-	if _, ok := knownSubjects[subject]; !ok {
+	if !IsKnownSubject(subject) {
 		err := fmt.Errorf("eventregistry: unknown NATS subject %q", subject)
 		eventLogger.Debug().Err(err).Str("subject", subject).Msg("publish_failed: unknown subject")
 		return err
@@ -45,4 +46,9 @@ func (p *Publisher) Publish(subject string, payload interface{}) error {
 	}
 	eventLogger.Debug().Str("subject", subject).Int("payload_size", len(data)).Msg("publish_success")
 	return nil
+}
+
+// PublishSubject publishes payload to a typed subject.
+func (p *Publisher) PublishSubject(subject Subject, payload any) error {
+	return p.Publish(subject.String(), payload)
 }

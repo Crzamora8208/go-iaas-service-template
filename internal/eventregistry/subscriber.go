@@ -1,6 +1,7 @@
 package eventregistry
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -66,7 +67,7 @@ func (s *Subscriber) Subscribe(subject string, handler func(*nats.Msg) error) (*
 		eventLogger.Error().Err(err).Msg("subscribe_failed")
 		return nil, err
 	}
-	if _, ok := knownSubjects[subject]; !ok {
+	if !IsKnownSubject(subject) {
 		err := fmt.Errorf("eventregistry: unknown NATS subject %q", subject)
 		eventLogger.Error().Err(err).Str("subject", subject).Msg("subscribe_failed")
 		return nil, err
@@ -96,6 +97,22 @@ func (s *Subscriber) Subscribe(subject string, handler func(*nats.Msg) error) (*
 	}
 	eventLogger.Debug().Str("subject", subject).Str("queue_group", queueGroup).Msg("subscribe_success")
 	return sub, nil
+}
+
+// SubscribeSubject registers a queue-group handler using a typed subject.
+func (s *Subscriber) SubscribeSubject(subject Subject, handler func(*nats.Msg) error) (*nats.Subscription, error) {
+	return s.Subscribe(subject.String(), handler)
+}
+
+// SubscribeJSON registers a typed JSON handler for the given subject.
+func SubscribeJSON[T any](s *Subscriber, subject Subject, handler func(*nats.Msg, T) error) (*nats.Subscription, error) {
+	return s.SubscribeSubject(subject, func(m *nats.Msg) error {
+		var payload T
+		if err := json.Unmarshal(m.Data, &payload); err != nil {
+			return fmt.Errorf("eventregistry: failed to decode message payload: %w", err)
+		}
+		return handler(m, payload)
+	})
 }
 
 func (s *Subscriber) publishDeadLetter(subject string, msg *nats.Msg, handlerErr error) {

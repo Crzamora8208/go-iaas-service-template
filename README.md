@@ -215,6 +215,44 @@ Response:
 - Queue group is configurable via `NATS_QUEUE_GROUP`.
 - Handler failures are logged and dead-letter publish is attempted to `<subject>.dlq`.
 
+## Event Registry Conventions
+Subject naming is service-specific and versioned:
+- format: `<service>.<version>.<entity>.<action>`
+- example: `template.v1.dummy_entity.created`
+
+Typed subjects are defined in `internal/eventregistry/subjects.go`:
+- `SubjectDummyEntityCreated`
+- `SubjectDummyEntityUpdated`
+- `SubjectDummyEntityDeleted`
+
+Typed event payloads are defined in `internal/eventregistry/events.go` to avoid ad-hoc stringly payload usage.
+
+Discovery and guardrails:
+- `eventregistry.Subjects()` returns all registered subjects.
+- publisher/subscriber reject unknown subjects.
+
+Example publish:
+```go
+evt := eventregistry.DummyEntityCreatedEvent{
+	ID: "8a3f2f45-1d5d-4dc2-8bff-cc1e8c4f18ea",
+	ProjectID: 101,
+	OccurredAt: "2026-03-21T10:00:00Z",
+}
+_ = publisher.PublishSubject(eventregistry.SubjectDummyEntityCreated, evt)
+```
+
+Example subscribe (typed JSON):
+```go
+_, _ = eventregistry.SubscribeJSON[eventregistry.DummyEntityCreatedEvent](
+	subscriber,
+	eventregistry.SubjectDummyEntityCreated,
+	func(_ *nats.Msg, evt eventregistry.DummyEntityCreatedEvent) error {
+		// handle event
+		return nil
+	},
+)
+```
+
 ## Troubleshooting
 
 ### Invalid startup configuration
