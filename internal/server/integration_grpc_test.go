@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	pb "github.com/dynamicops-ltd/go-iaas-service-template/gen/template/v1"
-	"github.com/dynamicops-ltd/go-iaas-service-template/internal/obs"
-	"github.com/dynamicops-ltd/go-iaas-service-template/internal/repo"
+	pb "github.com/Crzamora8208/go-iaas-service-template/gen/template/v1"
+	"github.com/Crzamora8208/go-iaas-service-template/internal/obs"
+	"github.com/Crzamora8208/go-iaas-service-template/internal/repo"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"

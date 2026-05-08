@@ -11,13 +11,13 @@ import (
 	"time"
 
 	// pb: Generated gRPC code from Protobuf definitions
-	pb "github.com/dynamicops-ltd/go-iaas-service-template/gen/template/v1"
+	pb "github.com/Crzamora8208/go-iaas-service-template/gen/template/v1"
 	// models: GORM database models
-	"github.com/dynamicops-ltd/go-iaas-service-template/internal/models"
+	"github.com/Crzamora8208/go-iaas-service-template/internal/models"
 	// obs: Observability package (logging, tracing)
-	"github.com/dynamicops-ltd/go-iaas-service-template/internal/obs"
+	"github.com/Crzamora8208/go-iaas-service-template/internal/obs"
 	// repo: Repository layer interface
-	"github.com/dynamicops-ltd/go-iaas-service-template/internal/repo"
+	"github.com/Crzamora8208/go-iaas-service-template/internal/repo"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

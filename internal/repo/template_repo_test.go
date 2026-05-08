@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dynamicops-ltd/go-iaas-service-template/internal/models"
+	"github.com/Crzamora8208/go-iaas-service-template/internal/models"
 	"github.com/google/uuid"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"

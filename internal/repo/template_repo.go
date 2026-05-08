@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/dynamicops-ltd/go-iaas-service-template/internal/models"
-	"github.com/dynamicops-ltd/go-iaas-service-template/internal/obs"
+	"github.com/Crzamora8208/go-iaas-service-template/internal/models"
+	"github.com/Crzamora8208/go-iaas-service-template/internal/obs"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )

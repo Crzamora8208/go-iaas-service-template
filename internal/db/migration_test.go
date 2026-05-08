@@ -4,7 +4,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/dynamicops-ltd/go-iaas-service-template/internal/models"
+	"github.com/Crzamora8208/go-iaas-service-template/internal/models"
 	"gorm.io/gorm/schema"
 )
 
