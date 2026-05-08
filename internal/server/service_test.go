@@ -6,15 +6,17 @@ import (
 	"testing"
 	"time"
 
-	pb "github.com/dynamicops-ltd/go-grpc-template/gen/template/v1"
-	"github.com/dynamicops-ltd/go-grpc-template/internal/models"
-	"github.com/dynamicops-ltd/go-grpc-template/internal/repo"
+	pb "github.com/dynamicops-ltd/go-iaas-service-template/gen/template/v1"
+	"github.com/dynamicops-ltd/go-iaas-service-template/internal/models"
+	"github.com/dynamicops-ltd/go-iaas-service-template/internal/repo"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"gorm.io/gorm"
 )
 
+// mockRepo is a structural mock of the Repository interface.
+// It allows us to inject custom behavior (functions) for each test case without a real database.
 type mockRepo struct {
 	createFn func(context.Context, *models.DummyEntity) error
 	getFn    func(context.Context, uuid.UUID) (*models.DummyEntity, error)
@@ -61,13 +63,20 @@ func (m *mockRepo) DeleteDummyEntity(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+// TestCreateDummyEntitySuccess verifies the "Happy Path" for creating an entity.
 func TestCreateDummyEntitySuccess(t *testing.T) {
 	var repoCalled bool
+
+	// 1. Setup the mock repository with expected behavior for this specific test
 	svc := NewTemplateService(&mockRepo{createFn: func(_ context.Context, o *models.DummyEntity) error {
 		repoCalled = true
+
+		// Rule: Ensure the service layer correctly normalizes dates to UTC
 		if o.StartDate == nil || o.StartDate.Location() != time.UTC {
 			t.Fatalf("expected start date normalized to UTC, got %#v", o.StartDate)
 		}
+
+		// Simulate DB assigning an ID and Timestamps
 		o.ID = uuid.MustParse("11111111-1111-1111-1111-111111111111")
 		now := time.Date(2026, 3, 22, 10, 0, 0, 0, time.UTC)
 		o.CreatedAt = now
@@ -75,32 +84,40 @@ func TestCreateDummyEntitySuccess(t *testing.T) {
 		return nil
 	}})
 
+	// 2. Execute the service method with a realistic request
 	resp, err := svc.CreateDummyEntity(context.Background(), &pb.CreateDummyEntityRequest{DummyEntity: &pb.DummyEntity{
 		ProjectId:        5,
 		Title:            "title",
 		Description:      "desc",
-		StartDate:        "2026-03-22T12:00:00+02:00",
+		StartDate:        "2026-03-22T12:00:00+02:00", // Passing a non-UTC date to test normalization
 		RelatedEntityIds: []string{"x", "y"},
 	}})
+
+	// 3. Assertions
 	if err != nil {
 		t.Fatalf("CreateDummyEntity error: %v", err)
 	}
 	if !repoCalled {
 		t.Fatal("expected repository create to be called")
 	}
+	// Verify that the mapped response contains the simulated ID
 	if resp.GetDummyEntity().GetId() != "11111111-1111-1111-1111-111111111111" {
 		t.Fatalf("unexpected id: %s", resp.GetDummyEntity().GetId())
 	}
 }
 
+// TestListDummyEntitiesRejectsMissingProjectScope verifies that the API enforces multi-tenancy.
 func TestListDummyEntitiesRejectsMissingProjectScope(t *testing.T) {
 	svc := NewTemplateService(&mockRepo{})
 	_, err := svc.ListDummyEntities(context.Background(), &pb.ListDummyEntitiesRequest{ProjectId: 0})
+
+	// Rule: Missing project_id must return InvalidArgument
 	if status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("expected InvalidArgument, got %v", err)
 	}
 }
 
+// TestListDummyEntitiesRejectsInvalidToken verifies that corrupted or invalid page tokens are rejected.
 func TestListDummyEntitiesRejectsInvalidToken(t *testing.T) {
 	svc := NewTemplateService(&mockRepo{})
 	_, err := svc.ListDummyEntities(context.Background(), &pb.ListDummyEntitiesRequest{
@@ -112,6 +129,7 @@ func TestListDummyEntitiesRejectsInvalidToken(t *testing.T) {
 	}
 }
 
+// TestUpdateDummyEntityMapsNotFound verifies that the service correctly maps repository "Not Found" to gRPC "NotFound".
 func TestUpdateDummyEntityMapsNotFound(t *testing.T) {
 	svc := NewTemplateService(&mockRepo{getFn: func(context.Context, uuid.UUID) (*models.DummyEntity, error) {
 		return nil, gorm.ErrRecordNotFound
@@ -127,11 +145,13 @@ func TestUpdateDummyEntityMapsNotFound(t *testing.T) {
 	}
 }
 
+// TestListDummyEntitiesSuccessPagination verifies that pagination logic works and returns valid tokens.
 func TestListDummyEntitiesSuccessPagination(t *testing.T) {
 	items := []models.DummyEntity{{ID: uuid.New(), ProjectID: 9, Title: "one"}, {ID: uuid.New(), ProjectID: 9, Title: "two"}}
 	svc := NewTemplateService(&mockRepo{
 		countFn: func(context.Context, int64) (int64, error) { return 3, nil },
 		listFn: func(_ context.Context, limit, offset, projectID int64) ([]models.DummyEntity, error) {
+			// Verify that the service passed the correct limit, offset and scope to the repo
 			if limit != 2 || offset != 0 || projectID != 9 {
 				return nil, errors.New("unexpected paging args")
 			}
@@ -146,6 +166,7 @@ func TestListDummyEntitiesSuccessPagination(t *testing.T) {
 	if len(resp.GetDummyEntities()) != 2 || resp.GetTotalCount() != 3 {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
+	// Rule: If more items exist, NextPageToken MUST NOT be empty
 	if resp.GetNextPageToken() == "" {
 		t.Fatal("expected next page token")
 	}

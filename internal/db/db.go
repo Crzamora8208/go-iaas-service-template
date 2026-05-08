@@ -3,8 +3,8 @@ package db
 import (
 	"time"
 
-	"github.com/dynamicops-ltd/go-grpc-template/internal/models"
-	"github.com/dynamicops-ltd/go-grpc-template/internal/obs"
+	"github.com/dynamicops-ltd/go-iaas-service-template/internal/models"
+	"github.com/dynamicops-ltd/go-iaas-service-template/internal/obs"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )

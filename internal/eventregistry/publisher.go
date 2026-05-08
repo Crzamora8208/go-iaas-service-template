@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/dynamicops-ltd/go-grpc-template/internal/obs"
+	"github.com/dynamicops-ltd/go-iaas-service-template/internal/obs"
 	"github.com/nats-io/nats.go"
 )
 
